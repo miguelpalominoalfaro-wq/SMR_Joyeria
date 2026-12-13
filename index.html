@@ -160,6 +160,11 @@ function libro_() {
       }
     }
   });
+  if (P.getProperty('FMT') !== '4') {
+    Object.keys(TABLAS).forEach(k => { const T = TABLAS[k], sh = ss.getSheetByName(T.hoja);
+      T.cols.forEach((c, i) => { if (TEXTO.indexOf(c[0]) >= 0) sh.getRange(1, i + 1, sh.getMaxRows(), 1).setNumberFormat('@'); }); });
+    P.setProperty('FMT', '4');
+  }
   const s1 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
   if (s1 && ss.getSheets().length > 1) ss.deleteSheet(s1);
   return ss;
@@ -183,7 +188,8 @@ function doPost(e) {
     if (b.action === 'push') {
       const lock = LockService.getScriptLock(); lock.waitLock(20000);
       try { Object.keys(TABLAS).forEach(k => { if (b[k] && b[k].length) escribir_(ss, k, b[k], rol); });
-            if (b.items && b.items.length) actualizarEliminados_(ss); }
+            if (b.items && b.items.length) actualizarEliminados_(ss);
+            if (b.sales && b.sales.length) actualizarPagos_(ss); }
       finally { lock.releaseLock(); }
       return json_({ok: true});
     }
@@ -232,6 +238,28 @@ function escribir_(ss, k, recs, rol) {
     if (f) sh.getRange(f, 1, 1, nc).setValues([row]); else nuevas.push(row);
   });
   if (nuevas.length) sh.getRange(sh.getLastRow() + 1, 1, nuevas.length, nc).setValues(nuevas);
+}
+
+/* ---------- HOJA "Pagos": una fila por cada pago de las ventas en cuotas (se actualiza sola) ---------- */
+function actualizarPagos_(ss) {
+  const T = TABLAS.sales, sh = ss.getSheetByName(T.hoja), n = sh.getLastRow();
+  const datos = n > 1 ? sh.getRange(2, 1, n - 1, T.cols.length).getValues() : [];
+  const ix = {}; T.cols.forEach((c, i) => { ix[c[0]] = i; });
+  const cl = {}, hc = ss.getSheetByName('Clientes');
+  if (hc && hc.getLastRow() > 1) hc.getRange(2, 1, hc.getLastRow() - 1, 2).getValues().forEach(r => { cl[String(r[0])] = r[1]; });
+  const filas = [];
+  datos.filter(r => r[0] !== '' && Number(r[ix.del]) !== 1 && r[ix.est] === 'cuo').forEach(r => {
+    let pagos = []; try { pagos = JSON.parse(r[ix.pg] || '[]'); } catch (e) {}
+    const q = Number(r[ix.q]), p = Number(r[ix.p]), total = Math.round(q * p * 100) / 100; let acum = 0;
+    pagos.forEach((x, k) => { acum += Number(x.m) || 0;
+      filas.push([String(x.d), String(r[0]), String(r[ix.code]), cl[String(r[ix.cliente])] || '', q, p, total, k + 1, Number(x.m) || 0, Math.round((total - acum) * 100) / 100, x.w || '']); });
+  });
+  const enc = ['Fecha', 'Venta (ID)', 'Código', 'Cliente', 'Cantidad', 'Precio c/u', 'Total', 'Pago N°', 'Monto pagado', 'Saldo después', 'Registrado por'];
+  let hp = ss.getSheetByName('Pagos');
+  if (!hp) { hp = ss.insertSheet('Pagos'); hp.setFrozenRows(1); hp.getRange(1, 1, hp.getMaxRows(), 3).setNumberFormat('@'); }
+  hp.getRange(1, 1, 1, enc.length).setValues([enc]).setFontWeight('bold');
+  const lr = hp.getLastRow(); if (lr > 1) hp.getRange(2, 1, lr - 1, enc.length).clearContent();
+  if (filas.length) hp.getRange(2, 1, filas.length, enc.length).setValues(filas);
 }
 
 /* ---------- HOJA "Eliminados" ----------
@@ -346,7 +374,7 @@ const ESTILOS=['Coreano','Tipo Pandora','Clásico','Minimalista'];
 const CH=['Instagram','Facebook','WhatsApp','TikTok','Presencial','Otro'];
 const BR0=['Xuping','Xuping Jingjing','Delicate','Fashion Jewelry','COB Korean Design','Fashion Jewelry S925'];
 const KEY={items:'code',sales:'id',clients:'id'};
-const NUMS={items:['num','stock','precio','com','costo','emb','t','del'],sales:['q','p','com','paid','t','del'],clients:['t','del']};
+const NUMS={items:['num','stock','precio','com','costo','emb','t','del'],sales:['q','p','com','paid','nc','fr','ad','t','del'],clients:['t','del']};
 let S={items:[],sales:[],clients:[],cfg:{org:14,orgQ:100,car:20,carQ:100,cajaJ:0,cajaB:0,types:{}},brands:BR0.slice(),conn:{url:'',key:'',name:''},role:'admin',sheetUrl:'',catEx:{},catBg:'marmol'};
 let tab='items',ph='',curOld=null,comTouched=false,ready=false;
 let F={tipo:'',gama:'',color:'',marca:'',estilo:'',q:'',stock:false};
@@ -371,7 +399,7 @@ const pagosOf=s=>{try{return JSON.parse(s.pg||'[]')}catch(e){return[]}};
 const abon=s=>s.est==='cuo'?pagosOf(s).reduce((a,x)=>a+(+x.m||0),0):s.q*s.p;
 const saldo=s=>Math.max(0,Math.round((s.q*s.p-abon(s))*100)/100);
 const pagada=s=>s.est!=='cuo'||saldo(s)<=0.004;
-const nextDue=s=>{if(s.est!=='cuo')return null;const n=+s.nc||0,fr=+s.fr||30,ad=+s.ad||0,cu=n?(s.q*s.p-ad)/n:0;if(!cu||saldo(s)<=0.004)return null;const k=Math.max(0,Math.floor((abon(s)-ad)/cu+1e-6)),d=new Date(s.d+'T12:00:00');d.setDate(d.getDate()+(k+1)*fr);return{f:d.toISOString().slice(0,10),m:Math.min(saldo(s),cu)}};
+const nextDue=s=>{if(s.est!=='cuo')return null;const n=+s.nc||0,fr=+s.fr||30,ad=+s.ad||0,cu=n?Math.round((s.q*s.p-ad)/n*100)/100:0;if(!cu||saldo(s)<=0.004)return null;const k=Math.max(0,Math.floor((abon(s)-ad)/cu+1e-6)),d=new Date(s.d+'T12:00:00');d.setDate(d.getDate()+(k+1)*fr);return{f:d.toISOString().slice(0,10),m:(k+1>=n)?saldo(s):Math.min(saldo(s),cu)}};
 const brands=()=>BR0.concat(S.brands.filter(x=>!BR0.includes(x)));
 const myName=()=>S.conn.name||(admin()?'Administrador':'Colaborador');
 const pad=n=>String(n).padStart(3,'0');
@@ -527,11 +555,11 @@ function openSale(code,sep){
 function saleCh(k){const i=S.items.find(x=>x.code===$('#s-code').value);if(!i)return;if(!k)$('#s-p').value=i.precio||(admin()?sug(i):'');const c=admin()?0:(+i.com||0)*(+$('#s-q').value||1);$('#s-com').textContent=(!admin()&&c>0)?'Tu comisión por esta venta: '+NF(c):'';const cu=$('#s-cu');if(cu){const t=(+$('#s-q').value||1)*(+$('#s-p').value||0),a=+$('#s-a').value||0,n=Math.max(1,+$('#s-n').value||1);cu.textContent=t>0?`Total ${NF(t)} · Adelanto ${NF(a)} · ${n} cuotas de ${NF(Math.max(0,t-a)/n)}`:''}}
 function saveSale(){
   const i=S.items.find(x=>x.code===$('#s-code').value);if(!i)return warn('Elige una pieza');
-  const q=+$('#s-q').value||0,p=+$('#s-p').value||0;
+  const q=+$('#s-q').value||0,p=Math.round((+$('#s-p').value||0)*100)/100;
   if(q<1)return warn('Cantidad inválida');if(q>left(i))return warn('Solo quedan '+left(i)+' disponibles');
   if(p<=0)return warn('Escribe el precio de venta');
   const hoy=new Date().toISOString().slice(0,10),rec={id:uid('v'),d:hoy,code:i.code,q:q,p:p,w:myName(),com:admin()?0:(+i.com||0),ch:$('#s-c').value,cliente:$('#s-cl').value,paid:0,del:0,est:'',nc:'',fr:'',ad:'',pg:'',ent:''};
-  if(sepMode){const a=+$('#s-a').value||0,n=Math.round(+$('#s-n').value||0);if(!rec.cliente)return warn('Elige o crea el cliente para separar');if(a<0||a>q*p)return warn('El adelanto no puede pasar del total');if(n<1||n>24)return warn('Las cuotas van de 1 a 24');Object.assign(rec,{est:'cuo',nc:n,fr:+$('#s-f').value,ad:a,pg:JSON.stringify(a>0?[{d:hoy,m:a,w:myName()}]:[])})}
+  if(sepMode){const a=Math.round((+$('#s-a').value||0)*100)/100,n=Math.round(+$('#s-n').value||0);if(!rec.cliente)return warn('Elige o crea el cliente para separar');if(a<0||a>q*p)return warn('El adelanto no puede pasar del total');if(n<1||n>24)return warn('Las cuotas van de 1 a 24');Object.assign(rec,{est:'cuo',nc:n,fr:+$('#s-f').value,ad:a,pg:JSON.stringify(a>0?[{d:hoy,m:a,w:myName()}]:[])})}
   touch('sales',rec);
   closeM();tab='sales';render();
 }
@@ -579,7 +607,7 @@ function vItems(){return (admin()?'<button class="p big" data-a="new">＋ Nueva 
 const mySales=()=>live(S.sales).filter(s=>admin()||s.w===myName()).sort((a,b)=>b.t-a.t);
 function cuoBlock(s){if(s.est!=='cuo')return'';const tot=s.q*s.p,sd=saldo(s),nd=nextDue(s),hoy=new Date().toISOString().slice(0,10),ps=pagosOf(s);
   return `<div class="mu" style="margin-top:6px"><b>Pago en cuotas</b> · Abonado ${NF(abon(s))} de ${NF(tot)} · Saldo <b>${NF(sd)}</b>${nd?`<br>Próxima cuota: ${NF(nd.m)} el ${esc(nd.f)}${nd.f<hoy?' <b style="color:#b3261e">(vencida)</b>':''}`:''}${ps.length?`<br>Pagos: ${ps.map(x=>esc(x.d)+' '+NF(x.m)).join(' · ')}`:''}</div>
-  <div class="row" style="margin-top:6px;flex-wrap:wrap">${sd>0.004?`<button class="p" style="padding:4px 10px" data-a="rpay" data-i="${esc(s.id)}">Registrar pago</button><span class="pill wait">Entrega al terminar de pagar</span>`:(s.ent?`<span class="pill ok">Entregado ${esc(s.ent)}</span>`:`<button class="p" style="padding:4px 10px" data-a="deliver" data-i="${esc(s.id)}">Marcar entregado</button>`)}</div>`}
+  <div class="row" style="margin-top:6px;flex-wrap:wrap">${sd>0.004?`<button class="p" style="padding:4px 10px" data-a="rpay" data-i="${esc(s.id)}">Registrar pago</button><span class="pill wait">Entrega al terminar de pagar</span>`:(s.ent?`<span class="pill ok">Entregado ${esc(String(s.ent).slice(0,10))}</span>`:`<button class="p" style="padding:4px 10px" data-a="deliver" data-i="${esc(s.id)}">Marcar entregado</button>`)}</div>`}
 function openPay(id){const s=S.sales.find(x=>x.id===id);if(!s)return;const nd=nextDue(s),sd=saldo(s);
   sheet(`<h3>Registrar pago · ${esc(s.code)}</h3><div class="mu">Saldo ${NF(sd)}${nd?` · Cuota sugerida ${NF(nd.m)}`:''}</div><label>Monto (S/)</label><input id="py-m" type="number" step="0.01" inputmode="decimal" value="${r2(nd?nd.m:sd)}"><div id="err"></div><div class="row" style="margin-top:12px"><button class="p" style="flex:1" onclick="savePay('${esc(id)}')">Guardar pago</button><button onclick="closeM()">Cancelar</button></div>`)}
 function savePay(id){const s=S.sales.find(x=>x.id===id),m=+$('#py-m').value||0;if(m<=0)return warn('Escribe el monto');if(m>saldo(s)+0.005)return warn('El pago pasa del saldo ('+NF(saldo(s))+')');const L=pagosOf(s);L.push({d:new Date().toISOString().slice(0,10),m:m,w:myName()});s.pg=JSON.stringify(L);touch('sales',s);closeM();render()}
