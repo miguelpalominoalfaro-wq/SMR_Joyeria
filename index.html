@@ -552,7 +552,7 @@ function openSale(code,sep){
   <div id="err"></div><div class="row" style="margin-top:12px"><button class="p" style="flex:1" onclick="saveSale()">${sp?'Guardar separado':'Guardar venta'}</button><button onclick="closeM()">Cancelar</button></div>`);
   saleCh();
 }
-function saleCh(k){const i=S.items.find(x=>x.code===$('#s-code').value);if(!i)return;if(!k)$('#s-p').value=i.precio||(admin()?sug(i):'');const c=admin()?0:(+i.com||0)*(+$('#s-q').value||1);$('#s-com').textContent=(!admin()&&c>0)?'Tu comisión por esta venta: '+NF(c):'';const cu=$('#s-cu');if(cu){const t=(+$('#s-q').value||1)*(+$('#s-p').value||0),a=+$('#s-a').value||0,n=Math.max(1,+$('#s-n').value||1);cu.textContent=t>0?`Total ${NF(t)} · Adelanto ${NF(a)} · ${n} cuotas de ${NF(Math.max(0,t-a)/n)}`:''}}
+function saleCh(k){const i=S.items.find(x=>x.code===$('#s-code').value);if(!i)return;if(!k)$('#s-p').value=i.precio||'';const c=admin()?0:(+i.com||0)*(+$('#s-q').value||1);$('#s-com').textContent=(i.precio?'':'Esta pieza no tiene precio final: escríbelo aquí o defínelo en Editar. ')+((!admin()&&c>0)?'Tu comisión por esta venta: '+NF(c):'');const cu=$('#s-cu');if(cu){const t=(+$('#s-q').value||1)*(+$('#s-p').value||0),a=+$('#s-a').value||0,n=Math.max(1,+$('#s-n').value||1);cu.textContent=t>0?`Total ${NF(t)} · Adelanto ${NF(a)} · ${n} cuotas de ${NF(Math.max(0,t-a)/n)}`:''}}
 function saveSale(){
   const i=S.items.find(x=>x.code===$('#s-code').value);if(!i)return warn('Elige una pieza');
   const q=+$('#s-q').value||0,p=Math.round((+$('#s-p').value||0)*100)/100;
