@@ -118,9 +118,9 @@ html,body{margin:0!important;padding:0!important;background:var(--pbg,#FEFDFC)!i
 <script type="text/plain" id="gscode">/* Victoria Joyería · Servidor en Google Apps Script
    Guarda catálogo, ventas y clientes en una hoja de Google Sheets y las fotos en tu carpeta de Drive. */
 
-const CLAVE_ADMIN  = 'ADM-6QNYU743';   // para ti: ve costos y comisiones de todos
-const CLAVE_EQUIPO = 'EQP-6CDEJPNK';  // para colaboradores: no ven costos
-const CARPETA_ID   = '1K-MSBzkv5avCRN6lLxo68Tm8oRkTuuAc'; // carpeta de Drive donde se guarda todo
+const CLAVE_ADMIN  = 'PON_AQUI_TU_CLAVE_ADMIN';   // para ti: ve costos y comisiones de todos
+const CLAVE_EQUIPO = 'PON_AQUI_TU_CLAVE_EQUIPO';  // para colaboradores: no ven costos
+const CARPETA_ID   = 'PEGA_AQUI_EL_ID_DE_TU_CARPETA'; // carpeta de Drive donde se guarda todo
 
 const TABLAS = {
   items:   {hoja:'Catalogo', clave:'code', cols:[['code','Código'],['tipo','Tipo'],['num','N° diseño'],['color','Color'],['marca','Marca'],['gama','Gama'],['estilo','Estilo'],['desc','Descripción'],['stock','Stock comprado'],['com','Comisión por pieza'],['costo','Costo'],['foto','Foto'],['t','t'],['del','Eliminado'],['emb','Empaque y embalaje'],['precio','Precio final']]},
@@ -177,6 +177,7 @@ function doGet() { return json_({ok: true, mensaje: 'Victoria Joyería está act
 function doPost(e) {
   try {
     const b = JSON.parse(e.postData.contents);
+    if (CLAVE_ADMIN.indexOf('PON_') === 0 || CLAVE_EQUIPO.indexOf('PON_') === 0) return json_({error: 'Escribe tus claves en el script (CLAVE_ADMIN y CLAVE_EQUIPO)'});
     const rol = b.key === CLAVE_ADMIN ? 'admin' : (b.key === CLAVE_EQUIPO ? 'team' : null);
     if (!rol) return json_({error: 'Clave incorrecta'});
     const ss = libro_();
