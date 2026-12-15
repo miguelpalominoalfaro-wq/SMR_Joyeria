@@ -93,7 +93,7 @@ html,body{margin:0!important;padding:0!important;background:var(--pbg,#FEFDFC)!i
 #pc .r .c{font:8pt Arial,Helvetica,sans-serif;letter-spacing:.6mm;color:var(--pmu,#706c68)}
 #pc .r .p{font:bold 12pt Arial,Helvetica,sans-serif;color:var(--pac,#8A6A24)}
 #pc .r .p.q{font-size:9pt}
-#pc .it h4{margin:1.5mm 0 0;font:bold 12pt "Times New Roman",Times,Georgia,serif;line-height:5mm;color:var(--ptx,#0A0A0C);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pc .it h4{margin:1.5mm 0 0;font:bold 10.5pt Arial,Helvetica,sans-serif;line-height:5mm;color:var(--ptx,#0A0A0C);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pc .it p{margin:1mm 0 0;font:8.5pt/4.05mm Arial,Helvetica,sans-serif;color:var(--pmu,#706c68);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 #pc .ft{position:absolute;z-index:2;left:16mm;right:16mm;top:279.5mm;padding:0 12mm;text-align:center;font:7pt/3.8mm Arial,Helvetica,sans-serif;color:var(--pmu,#706c68)}
 #pc .ft p{margin:0}#pc .ft .f1{color:var(--pac,#8A6A24)}
@@ -722,13 +722,14 @@ const CONTACT='Instagram: Victoria_Joyería · Facebook: Victoria joyería conte
 const footLines=()=>[FOOTS[S.catFoot]||FOOTS.a,FOOT2,CONTACT];
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 /* texto ligero = el mismo que ya genera "Publicar en redes", sin marca ni emojis */
+const DISENOS=/(?<![\p{L}])(?:tripack|corazon(?:es)?|corazón(?:es)?|estrella|gato|perrito|flor(?:es)?|mariposa|aro|gota|luna|saturno|árbol de navidad|copo de nieve|tulipanes|rosas|snoopy|conejo|huella|huesos|listón|lazo|cubo|planta|chunky|rombos|cuadrados?|punto de luz|pandora)(?![\p{L}])/iu;
+function diseno(desc){const m=DISENOS.exec((desc||'').replace(/\s*·.*$/,''));return m?m[0].charAt(0).toUpperCase()+m[0].slice(1).toLowerCase():''}
 function catInfo(i){
-  const L=pubTexts(i)[0].split('\n');
-  const strip=s=>noBrand(s);
-  let d=strip(L[1]||''),m=strip((L[2]||'').replace(/^[^\p{L}]+/u,''));
-  if(!/\p{L}/u.test(d))d='';
-  const p=+i.precio||0;
-  return {nom:NOMP[i.tipo]||i.tipo,col:i.color,d:d,m:m,pr:p?'S/ '+(p%1?p.toFixed(2):p.toFixed(0)):'Consultar precio'};
+  const L=pubTexts(i)[0].split('\n'),dl=((i.desc||'')+' '+i.marca).toLowerCase();
+  let m=noBrand((L[2]||'').replace(/^[^\p{L}]+/u,'')).replace('(hipoalergénica) con','(hipoalergénica), con').replace(/oro 18k/,'oro de 18k');
+  const ex=[];if(/x3|tripack/.test(dl))ex.push('Set de 3 pares.');const ta=/talla\s*(\d+)/i.exec(i.desc||'');if(ta)ex.push('Talla '+ta[1]+'.');
+  const p=+i.precio||0,base=NOMP[i.tipo]||i.tipo,dis=diseno(i.desc);
+  return {nom:base+(dis?' '+dis:''),col:i.color,d:'',m:(m+' '+ex.join(' ')).trim(),pr:p?'S/ '+(p%1?p.toFixed(2):p.toFixed(0)):'Consultar precio'};
 }
 function vCat(){
   const th=S.catBg&&THEMES[S.catBg]?S.catBg:'marmol';
@@ -801,7 +802,7 @@ async function catPdf(){
         doc.addImage(r.d,'JPEG',x+(cw-iw)/2,y+(bh-ih)/2,iw,ih,undefined,'FAST');
         doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...MU);sp(i.code,x,y+bh+7,.6,'l');
         doc.setFont('helvetica','bold');doc.setFontSize(t.pr[0]==='S'?12:9);doc.setTextColor(...AC);doc.text(t.pr,x+cw,y+bh+7,{align:'right'});
-        doc.setFont('times','bold');doc.setFontSize(12);doc.setTextColor(...TX);doc.text(doc.splitTextToSize(t.nom+' · '+t.col,cw)[0],x,y+bh+15);
+        doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(...TX);doc.text(doc.splitTextToSize(t.nom+' · '+t.col,cw)[0],x,y+bh+15);
         doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...MU);doc.setLineHeightFactor(1.35);
         doc.text(doc.splitTextToSize((t.d+' '+t.m).trim(),cw).slice(0,4),x,y+bh+21);
       });
